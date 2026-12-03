@@ -14,8 +14,24 @@
 
 ## コマンド
 - `git branch -a`：リモートとローカルのリポジトリのブランチ一覧表示
-- `git checkout -b feature/ブランチ名`：新しくfeatureブランチを作成
+- `git checkout -b feature/ブランチ名`：新しくfeatureブランチを作成 (-bは作成後に作業するブランチを新しいブランチに切り替える)
 
+## Feature Branch制作の流れ
+- `git branch -a`でいまmainブランチにいることを確認
+- `git pull`で最新版を取得
+- `git checkout -b feature/ブランチ名`で新しいブランチを作成
+- `git branch -a`で新ブランチにいることを確認
+- ブランチ内で作業
+- add,commit
+- git push -u origin(リモートリポジトリ名) 新規ブランチ でリモートのブランチを更新
+- リモートのgithub上でfeatureブランチをmainにマージするようにプルリクを作成
+- Merge pull requestでマージを了承（レビュアーはapproveボタンでレビューできる）
+- ＊コンフリクトがあれば警告表示（二つのブランチを別々で変えたとき）
+  - コンフリクト時はローカルにmainの最新版をpull
+  - ローカル内でfeatureブランチ "に" 最新版のmainをマージ（add後にpullをする時と同じ）
+  - ローカル内でfeatureブランチをリモートにpush
+  - 再度プルリクから
+  - 
 ## 参考
 - [【AI活用に大活躍】非エンジニアのためのGit+GitHub入門【コマンド暗記不要です/GitHub Desktop】](https://www.youtube.com/watch?v=Uml3jEPWIKo) - AIでサボろうチャンネル
 - [【GitHub入門】初心者向け！GitHubでチーム開発するための基本操作を解説！](https://www.youtube.com/watch?v=Dz95iUNt-fg) - Pythonプログラミング VTuber サプー

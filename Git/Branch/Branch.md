@@ -31,7 +31,15 @@
   - ローカル内でfeatureブランチ "に" 最新版のmainをマージ（add後にpullをする時と同じ）
   - ローカル内でfeatureブランチをリモートにpush
   - 再度プルリクから
-  - 
+## PR実行の流れ
+- （add →　commit完了後）
+- コンフリクト解消
+  - `git checkout main`でmainブランチに移動
+  - mainブランチで pull
+  - featureブランチに移動`git checkout feature/challenge-history`
+  - featureブランチでmainをマージ`git merge main`
+  - push
+
 ## 参考
 - [【AI活用に大活躍】非エンジニアのためのGit+GitHub入門【コマンド暗記不要です/GitHub Desktop】](https://www.youtube.com/watch?v=Uml3jEPWIKo) - AIでサボろうチャンネル
 - [【GitHub入門】初心者向け！GitHubでチーム開発するための基本操作を解説！](https://www.youtube.com/watch?v=Dz95iUNt-fg) - Pythonプログラミング VTuber サプー

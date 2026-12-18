@@ -39,6 +39,16 @@
   - featureブランチに移動`git checkout feature/challenge-history`
   - featureブランチでmainをマージ`git merge main`
   - push
+  - ブラウザに移動して追加を確認
+  - `Compare & pull request`を押してPR作成画面に移動
+  - 自分のブランチを選んでタイトルと説明を書いて`Create pull request`
+    - ＊下にcommit履歴があるので正しいかチェック
+  - コンフリクトなければ`No conflicts with base branch`
+  - CI実行
+    - コメントがあり修正が必要ならfeatureブランチに移動して修正後、再度commit push
+  - OKなら`Merge pull request`を押してメインへマージ（CD実行）
+  - ブランチが不要なら`Delete branch`で削除
+    - `git fetch -p`でローカルのブランチにも削除を適用
 
 ## 参考
 - [【AI活用に大活躍】非エンジニアのためのGit+GitHub入門【コマンド暗記不要です/GitHub Desktop】](https://www.youtube.com/watch?v=Uml3jEPWIKo) - AIでサボろうチャンネル

@@ -13,6 +13,44 @@
   - `docker image ls`でイメージの一覧表示
   - `docker ps`で実行中のコンテナの一覧表示
     - `-a`で停止中含めて確認可能
+   
+- **pythonイメージ**
+  - pythonイメージはデフォルトで1G以上と大きくなっている　理由：フル機能のDebianインストールを前提としているから
+  - `slim`タグをつけるとよりシンプルで軽いDebianをベースにしている　約1/10
+  - さらに小さくするなら `alpine`タグを使う　さらに半分
+  - `slim`はdebianならデフォルトよりおすすめできるが、alpineはbashが無い、aptではなくapkなどdebianと大きく変わってくる
+- デバッグ
+  - logsでログを調べる
+  - GUIのExecタブや`docker exec -it <コンテナIDか名前> <シェル>` を開いた後の対話モードでコマンド履歴を見る
+    
+- **永続ストレージ**
+  - `docker run` は毎回、イメージから新しいコンテナを作る
+  - → 前のコンテナで書いたファイルは、新しいコンテナからは見えない
+- 書いたデータは、そのコンテナの中にだけ保存される
+  - `docker stop` → `docker start`：同じコンテナを再開するので残る
+  - `docker rm`（`--rm` 付きなら停止時）：コンテナと一緒に消える
+- データを残したいとき（DBなど）は、ボリュームをマウントする
+  - ボリューム = コンテナの外にあるデータの置き場所（ホスト上に置く）
+  - コンテナを消しても残り、新しいコンテナにつなげば続きから使える
+  - 指定方法は `-v ボリューム名:コンテナ内のパス`か`--mount`
+- **マウントのタイプ**
+  - Volume: dockerデーモンが管理する場所にある　`mydata`みたいに名前だけで指定
+  - `docker run -v <ボリューム名>:<コンテナ内の絶対パス> <イメージ>`
+  - Bind-mounts:　ホスト上のローカルファイルやディレクトリで管理される　`./mydata`のようにパスで指定
+    - この場合、保存場所はdockerが勝手に作ってくれるが、所有者が root になりやすい,打ち間違いに気づけないなどリスクがあるので自分で作るとよい
+    - `docker run -v <ホストのパス>:<コンテナ内の絶対パス> <イメージ>`
+  - Tempfs mounts:
+  - `Volume` と `Bind`どちらが良いか
+    - ローカルでの開発：バインドマウント　
+      - 理由：ホスト上にあるのでマッピングしやすい　独自のイメージ構築や変更時の再構築が必要ない
+      - 一方コンテナにホストのディレクトリに直接アクセスする権限を与える危険性も伴う　`:ro`で読み取り専用にすることで軽減は可能
+      - ファイルの所有者をrootに変えてしまう可能性もある
+    - 本番環境：ボリューム
+      - 理由：ホストのファイルに触らないですむ　ホストのフォルダ構成に左右されない　Dockerが管理しているから保存先を　EFS や NFS などのような外部にもできる
+      - Bindだと保存場所はホストのフォルダに限られるのでEC2ならそのEC2のフォルダにしか置けない　Volumeだとdockerが置き場所を管理できるので、ドライバ次第ではクラウド場にも置ける
+      - DBのデータは人が直接読む形式ではないので、開発中でもボリュームが便利
+
+    
 
 ## Docker Desktop導入ログ（WSL）
 - docker公式からインストーラを取得
@@ -28,5 +66,55 @@ wsl --update
 - dockerコマンドはデフォルトでroot権限で実行される（ポートやファイルシステム、ネットワーク設定にアクセスする必要があるから）
 
 ## docker練習
-- 
+- `docker pull nginx`でnginxのコンテナイメージをダウンロード
+- `docker run nginx`でnginxのコンテナを起動する
+- docker desktop の GUI からは起動が確認できるが localhostにアクセスしても何も表示されない
+  - 理由：コンテナはデフォルトではホストネットワークから隔離されているから
+- `-p ホストポート：コンテナポート`で nginx が listen するポートを公開する必要がある　例：`docker run -p 80:80 nginx`
+  - ポートは変更可能
+- localhost に `Welcome to nginx!`が表示される
+- `-d`を追加するとバックグラウンドで実行することが出来る
+- `docker run -d -p 8080:80 nginx`
+- `docker ps`で nginxコンテナ が実行されていることを確認できる
+- `docker logs <コンテナIDか名前>`で対象コンテナのログを確認できる ID,名前はpsで確認できる
+- `docker stop <コンテナIDか名前>`かGUIで停止できる
+- `docker container prune`で停止中のコンテナをすべて削除できる
+- 起動時に`--rm`オプションを追加することで停止時に自動で削除されるようにもできる
+- 起動時に`:+タグ`を付けることで特定のバージョンを利用できる　（デフォルトはlatestタグが付いたものを選ぶ　イメージが手元にあるならpullした当時のlatestタグが付いたもの　ないならpullも同時にするので、その時のlatestタグが付いているもの）
+- `docker run nginx:バージョンタグ`で指定できる
+  - このタグはシンボリックリンクのようなもので注意が必要　例えば 1.27 の指定だけだと　1.27.1 か 1.27.2 どっちが起動されるか分からない　新しく pull したときにいつの間にか1.27タグの指定先が変わって別の新しいバージョンが起動されるかもしれない
+    - 本番環境と開発環境で中身が変わって動かなくなってしまう可能性がある
+  - → `1.27.0-bookworm`のような具体的な新しく更新されにくいタグに絞ることや、SHA-256を使ったダイジェストを使用することによる固定　で対策が出来る
+    - `1.27.0-bookworm`のようなタグは更新の可能性が少しあるが　ダイジェストは固定で一切ない分セキュリティ修正は自分で行う必要がある
+    - ダイジェストは `docker image ls --digests`で確認できる　Docker Hub でも確認できる
+    - ダイジェストの指定方法は　`docker run nginx@sha256:<ダイジェスト>`
+    - 本番ではダイジェストがおすすめ
+- 環境変数の指定
+  - 起動時に`-e 環境変数= `で環境変数を指定することが出来る　pythonイメージを起動するときなどに使える
+- Pythonコマンド実行　`docker run --rm python:3.15-slim python -c 'f="/data.txt";open(f, "a").write("Ran!\n");print(open(f).read())'`でpython3.12のコンテナのルート直下 data.txt に Ran！と追記して表示させる
+  - ↑ を実行するためにWSLのubuntuからdocker desktopにアクセスできるように設定
+```
+Docker Desktop の設定 → General の「Use the WSL 2 based engine」にチェック → Resources の WSL integration → Ubuntu のスイッチをオン → Apply & restart → WSL を開き直して docker version → Server の欄が出たら成功
+```
+  - コマンド実行結果　何回実行してもRan!が一つだけ表示される
+```
+docker run --rm python:3.15-slim python -c 'f="/data.txt";open(f, "a").write("Ran!\n");print(open(f).read())'
+Ran!
+```
+  - mydataボリュームに保存するように変更 → `-v mydata:/data`を追加 
+```
+$ docker run -v mydata:/data --rm python:3.15-slim python -c 'f="/data/data.txt";open(f, "a").write("Ran!\n");print(open(f).read())'
+Ran!
+Ran!
+```
+  - コンテナの外にある `mydata` というボリュームを、コンテナ内の `/data` にマウントする。`/data` 以下に保存した `data.txt` はボリュームに残るので、コンテナを消しても、別のコンテナから続きを追記できる `/data` に外部で共有して保存する `mydata` というボリュームが置かれ、パスを `/data` 以下に設定することで `data.txt`が共有され、別のコンテナからも追記されるようになる
+  - `Bind-mounts:`でも実行
+```
+mkdir mydata
+
+docker run -v ./mydata:/data --rm python:3.15-slim python -c 'f="/data/data.txt";open(f, "a").write("Ran!\n");print(open(f).read())'
+Ran!
+Ran!
+```
+  - ホスト内の`mydata`に`data.txt`と中身が保存される
 

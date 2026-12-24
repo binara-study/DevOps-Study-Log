@@ -118,3 +118,6 @@ Ran!
 ```
   - ホスト内の`mydata`に`data.txt`と中身が保存される
 
+## 参考
+- [Docker Tutorial for Beginners](https://www.youtube.com/watch?v=b0HMimUb4f0)（YouTube）
+- [Learn Docker: A Free YouTube Roadmap (2026)](https://developereducators.com/roadmap/docker/)

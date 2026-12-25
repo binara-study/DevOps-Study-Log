@@ -50,6 +50,8 @@
       - Bindだと保存場所はホストのフォルダに限られるのでEC2ならそのEC2のフォルダにしか置けない　Volumeだとdockerが置き場所を管理できるので、ドライバ次第ではクラウド場にも置ける
       - DBのデータは人が直接読む形式ではないので、開発中でもボリュームが便利
 
+- **カスタムイメージ**
+  - 
     
 
 ## Docker Desktop導入ログ（WSL）
@@ -117,6 +119,25 @@ Ran!
 Ran!
 ```
   - ホスト内の`mydata`に`data.txt`と中身が保存される
+
+- カスタムイメージ制作
+- 簡単なHTMLを乗せたNginxベースのイメージを作る
+- 手順
+  - `mkdir docker_study`
+  - docker_study上でVSCodeを開く
+  - docker拡張機能を導入　"Container Tools"
+  - docker用のファイル`Dockerfile`を作り　`FROM nginx:1.27.0`で nginxイメージを土台とする
+  - `docker build -t dockersite .`をdocker_study上で実行して↑のDockerfileから `dockersite`イメージをつくる
+  - 通常は指定したディレクトリの中の Dockerfile を見つけてイメージをつくるが、　`-f パス`でパスで指定もできる
+  - `docker image ls`で追加を確認
+  - ↑ この時点ではただの Nginx のイメージ
+  - 簡単なHTMLを作って docker_study 上に置く　`echo '<h1>Hello Docker!</h1>' > index.html`
+  - このHTMLをnginxのデフォルトの表示画面と入れ替えるように Dockerfile で指示
+  - `COPY index.html /usr/share/nginx/html/`　ルートから見ているようにみえるが build対象のフォルダをルートにした相対パスでみている ＊COPYとADDのコピー元に限る
+    - `COPY <コピー元> <コピー先>`で build するフォルダ内の指定ファイルをイメージのなかにコピーする　../や絶対パスは✕
+  - 再度ビルドして run → 変更を確認
+  - `RUN`でコマンドを実行することもできる
+  - `RUN rm -rf /usr/share/nginx/html/`を`COPY`の前に入れて既存の nginx のファイルを消すように設定　＊同名で入れ替えているからこの場合は不要
 
 ## 参考
 - [Docker Tutorial for Beginners](https://www.youtube.com/watch?v=b0HMimUb4f0)（YouTube）

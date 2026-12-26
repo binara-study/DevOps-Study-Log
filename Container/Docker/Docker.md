@@ -51,8 +51,52 @@
       - DBのデータは人が直接読む形式ではないので、開発中でもボリュームが便利
 
 - **カスタムイメージ**
-  - 
-    
+  - docker に載せたいアプリのディレクトリに `Dockerfile` を置く
+  - `Dockerfile` にイメージの土台（nginxなど）を FROM で取得して置く　例：`FROM nginx:1.27.0`
+  - イメージの中に置きたいファイルなどを `COPY` で置いたり、ビルド時に実行したいコマンドを `RUN` の後に記述することなどで詳細な設定を行う
+  - `docker build -t イメージ名 載せたいdir`でイメージをビルドする
+  - `docker run イメージ名 or ID`でイメージから起動する
+
+- **レイヤー**
+  - イメージの差分のようなもの
+  - FROM で取ってきた土台に対して COPY ADD RUN など変更を加えた差分がレイヤ
+  - FROM の土台も、何枚ものレイヤーの重なりで、1枚ずつ分かれたまま手元に取ってあるのでそこに差分のレイヤを重ねるだけで終わる
+  - 土台はトランプの山　例えば nginx っていう山があれば　その山の上にカードを命令ごとに１枚ずつ足す感じ
+  - 逆にトランプの山のカードを崩して元に戻すことはできない　追加した文を Dockerfile から消す必要がある
+  - 山は使いまわすことが出来るので、nginx を土台にしたイメージを3つ作っても、nginx の部分は1つ分しかディスクを使わない
+  - Dockerfile を1行変えたら、その行から上だけ作り直して、下はそのまま使える。
+  - ビルドの流れとして、山をコピーしてそこに重ねるのではなく、共有部分として存在し、そこにレイヤを重ねる　だから一から作り直す必要もないし、場所も取らない
+  - キャッシュ（ビルド時のレイヤの扱い）
+    - build でレイヤーを作るときに、前回作ったレイヤーをそのまま使い回す仕組み
+      - 命令もファイルも前回と同じ → 作らずに使い回す
+      - 違う → そこから新しく作り直す
+    - 変わりにくいものを先に書く（山の下のほうに置く）
+      - 例：`requirements.txt` のコピー → `pip install` → アプリのコードのコピー
+      - 理由：コードはよく変えるが、ライブラリはたまにしか変えない　コードを先に書くと、1行直すだけで時間のかかる `pip install` までやり直しになる
+    - Dockerfile を1行変えたら、その行以降（下の行）は全部作り直し　それより前の行はそのまま使える
+      - `FROM` を変更 → `FROM` `RUN` `COPY` 全部やり直し
+      - `RUN` を変更 → `RUN` と `COPY` をやり直し
+      - `COPY` を変更 → `COPY` だけやり直し
+    - `COPY` は、Dockerfile が同じでもコピー元のファイルが変われば作り直される
+    - `RUN apt-get install` などは、命令が同じだと古い結果が使われ続けることがある
+      - → `docker build --no-cache` でキャッシュを使わずに作り直せる
+- 削除の注意
+  - `RUN rm` で消しても「消した」というレイヤーが増えるだけで、下のレイヤーには残っている（Git の履歴と同じ）
+  - → パスワードや `.env` は、あとで消すつもりでもイメージに入れない
+  -
+## Dockerfile
+### 命令
+```
+| 命令 | 効果 | 例 |
+|---|---|---|
+| `FROM` | 土台にするイメージを選ぶ | `FROM python:3.12-slim` |
+| `WORKDIR` | イメージの中の作業フォルダを決める（`cd` に近い　なければ自動で作られる） | `WORKDIR /app` |
+| `COPY` | 手元のファイルをイメージの中に入れる | `COPY src/mysite/ mysite` |
+| `RUN` | build のときに、イメージの中でコマンドを実行する | `RUN pip install -r requirements.txt` |
+| `EXPOSE` | 使うポートのメモ（実際には開かない） | `EXPOSE 8000` |
+| `CMD` | コンテナを起動したときに動くコマンド | `CMD ["uvicorn", "mysite.main:app"]` |
+
+```
 
 ## Docker Desktop導入ログ（WSL）
 - docker公式からインストーラを取得
@@ -138,6 +182,56 @@ Ran!
   - 再度ビルドして run → 変更を確認
   - `RUN`でコマンドを実行することもできる
   - `RUN rm -rf /usr/share/nginx/html/`を`COPY`の前に入れて既存の nginx のファイルを消すように設定　＊同名で入れ替えているからこの場合は不要
+
+- Pythonバックエンドのコンテナ化
+- 手順
+  - 簡易的なpyファイル `docker_study/backend/main.py` を作る
+```
+from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/")
+def root():
+    return {"message": "Hello from Docker!"}
+```
+  - python仮想環境を用意し、requirements.txtを用意
+```
+cd ~/docker_study
+python3 -m venv .venv
+source .venv/bin/activate
+
+cd backend
+pip install fastapi uvicorn
+pip freeze > requirements.txt
+cat requirements.txt
+```
+  - 本番環境では`requirements.txt`にハッシュ値を入れる方が良い
+  - バックエンドに`Dockerfile`を作る
+  - `docker_study/backend/main.py`では . を COPY したときに Dockerfile等 もコピーしてしまうので、 .py　用にディレクトリを作る
+  - `docker_study/backend/src/mysite/main.py`
+  - フロントエンドも分かりやすく分ける `frontend/statics/index.html`
+  - `Dockerfile`の中身を書く
+  -  python:3.15-slimのイメージがあるが、.venvで作った`requirements.txt`が  python:3.12-slim用なので　12を利用　build時に土台のイメージもインストールしてくれる
+    - `docker rmi python:3.15-slim`で削除 
+``` python
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY src/mysite/ mysite
+
+EXPOSE 8000
+
+CMD ["uvicorn", "mysite.main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+‐ ` docker build -t dockersite-backend .`でビルドする
+  - `~/docker_study`で`backend`を指定しても　`~/docker_study/backend`で`.`を指定してもイメージは同じDocker管理の場所に保存される
+- `docker run --rm -p 8000:8000 dockersite-backend`で起動
+
 
 ## 参考
 - [Docker Tutorial for Beginners](https://www.youtube.com/watch?v=b0HMimUb4f0)（YouTube）

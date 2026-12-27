@@ -83,7 +83,41 @@
 - 削除の注意
   - `RUN rm` で消しても「消した」というレイヤーが増えるだけで、下のレイヤーには残っている（Git の履歴と同じ）
   - → パスワードや `.env` は、あとで消すつもりでもイメージに入れない
-  -
+
+- **マルチステージビルド**
+  - 構築に使用するコマンドと実行に使用するコマンドを分ける 
+  - 目的：ビルドのときだけ必要なものを、完成したイメージに残さない
+    - イメージが小さくなる
+    - 本番にビルド用の道具（Cコンパイラなど）がないので、攻撃される入口が減る
+    - バックエンドの Dockerfile なら requirement.txt のようにイメージの構築時にのみ必要でずっと保持しておく必要のないものを使い切りにできる
+    - キャッシュによる容量への負荷やCコンパイラによるリスクなどを防げる
+    - マシンにビルドツールがあるとマシン内で何かをビルドされる可能性がある
+
+  - 仕組み
+  - `FROM` を複数書いて、段（ステージ）を分ける　`AS` で名前を付ける
+    - builder：必要な部品を作る段
+    - runner：部品だけ受け取って動かす段（まっさらな土台から始まる）
+  - `COPY --from=builder ...`：手元のフォルダではなく、前の段からコピーする
+
+- **compose**
+  - 複数のコンテナがあるとき、それを全て素手で起動するのは面倒
+  - それぞれに開くポートや環境変数、ボリュームがあり、その指定までする必要がある
+  - `Dockerfile`は個々のコンポーネント（部品≒１コンテナ）のためのもので、↑ を解決できない
+  - 普通アプリはフロントエンド、バックエンド、DB、キャッシュ、LB、キューなど複数のコンポーネントで出来上がっているから
+  - ↑ を解決するのが `Docker Compose`
+    - `Docker Compose`
+      - YAMLファイル `docker-compose.yml` をプロジェクトのルートに置く
+      - ファイルの書き方は↓　`## docker-compose.yml`に
+  - コマンド
+    - `docker compose build`でビルド 
+    - `docker compose up`で起動
+    - `docker compose start`で停止中のコンテナを起動
+    - `Ctrl+C` or `docker compose stop`：止めるだけ　コンテナは残る
+    - `docker compose down`：止めて、コンテナと専用ネットワークも削除する
+      - イメージと名前付きボリュームは残る
+      - `-v` を付けるとボリュームも消える（DBのデータが消えるので注意）
+  - `compose`はアプリにつき一つ
+ 
 ## Dockerfile
 ### 命令
 ```
@@ -97,6 +131,35 @@
 | `CMD` | コンテナを起動したときに動くコマンド | `CMD ["uvicorn", "mysite.main:app"]` |
 
 ```
+
+## docker-compose.yml
+### 形式
+```yaml
+services:
+  <サービス名>:
+    image: <イメージ名>
+    container_name: <コンテナ名>
+    pull_policy: never
+    build:
+      context: <ビルドの基準にするフォルダ>
+      dockerfile: <Dockerfileの名前>
+      target: <使う段の名前>
+    ports:
+      - "<ホスト>:<コンテナ>"
+```
+
+### 項目
+| 項目 | 意味 | 必要か |
+|---|---|---|
+| `services` | この下にコンポーネントを並べる | 必須 |
+| `<サービス名>` | `backend` `frontend` など、自分で決める名前 | 必須 |
+| `image` | ビルドしてできるイメージの名前 | 省略可 |
+| `container_name` | コンテナの名前 | 省略可 |
+| `pull_policy: never` | Docker Hub から同じ名前のイメージを取ってこない | 省略可 |
+| `context` | `docker build` の最後の `.` にあたる　yml の場所から見た位置で書く | 自分でビルドするなら必須 |
+| `dockerfile` | 省略すると `Dockerfile` を使う | 省略可 |
+| `target` | マルチステージの段　省略すると最後の段 | 省略可 |
+| `ports` | `docker run -p` と同じ | 外からつなぐなら必要 |
 
 ## Docker Desktop導入ログ（WSL）
 - docker公式からインストーラを取得
@@ -232,6 +295,77 @@ CMD ["uvicorn", "mysite.main:app", "--host", "0.0.0.0", "--port", "8000"]
   - `~/docker_study`で`backend`を指定しても　`~/docker_study/backend`で`.`を指定してもイメージは同じDocker管理の場所に保存される
 - `docker run --rm -p 8000:8000 dockersite-backend`で起動
 
+- マルチステージビルド
+  - バックエンドの Dockerfile の　requirements.txt をビルド用として切り離す
+  - `requirements.txt`を`wheel`にして実行段階にコピーする用にする
+  - `pyproject.toml`を作る
+  ```
+  [build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mysite"
+requires-python = ">=3.12"
+version = "0.0.1"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+```
+  - 空の`touch ~/docker_study/backend/src/mysite/__init__.py`  も作る
+  - Dockerfileを変更する
+```
+FROM python:3.12-slim AS builder
+
+WORKDIR /app
+
+COPY pyproject.toml requirements.txt ./
+RUN pip wheel --no-cache-dir --no-deps --wheel-dir wheels -r requirements.txt
+
+COPY src src
+RUN pip wheel --no-cache-dir --no-deps --wheel-dir wheels .
+
+FROM python:3.12-slim AS runner
+
+COPY --from=builder /app/wheels /wheels
+RUN pip install --no-cache /wheels/* && rm -rf /wheels
+
+EXPOSE 8000
+
+CMD ["uvicorn", "mysite.main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+- compose
+  - `docker-compose.yml`をルートに作る
+```
+services:
+  backend:
+    image: dockersite-backend
+    container_name: dockersite-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runner
+    ports:
+      - 8000:8000
+
+  frontend:
+    image: dockersite
+    pull_policy: never
+    container_name: dockersite-frontend
+    build: 
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - 80:80
+```
+  - フロントエンドの `Dockerfile`を　`frontend/`に移動
+  - Docker Compose を利用してイメージを構築　`docker compose build`
+  - `docker compose up`で起動
+  
 
 ## 参考
 - [Docker Tutorial for Beginners](https://www.youtube.com/watch?v=b0HMimUb4f0)（YouTube）

@@ -161,6 +161,49 @@ services:
 | `target` | マルチステージの段　省略すると最後の段 | 省略可 |
 | `ports` | `docker run -p` と同じ | 外からつなぐなら必要 |
 
+## DB
+### composeに足す流れ
+composeに DB のサービスを書く（公式イメージなので Dockerfile も build も不要）
+　↓
+ボリュームを作り、DB の保存場所にマウントする（コンテナを消してもデータが残る）
+　↓
+ユーザー名とパスワードを `.env` に書く（compose には直接書かない）
+　↓
+`.gitignore` に `.env` を足す（Git に載せない）
+　↓
+compose の `env_file` で `.env` を読み込む
+　↓
+バックエンドの `.env` に接続文字列を書く（ホスト名 = サービス名）
+　↓
+`docker compose up --build`
+
+### 注意
+- バックエンド → DB は、compose が自動で作るネットワークの中でつながり、DB はバックエンドからしか使わないので、`ports` を書かずホストに公開しない
+- タグは latest 指定ではなく、バージョン指定かハッシュ指定推奨
+
+## DBの管理画面（Mongo Express）
+- ブラウザで DB の中身を見たり編集したりできる　PostgreSQL なら pgAdmin にあたる
+- compose にサービスを1つ足し、`ports` で公開する（動画では `8081`）
+- `.env` に、DBへの接続文字列と、管理画面用のユーザー名・パスワードを書く
+
+## 起動の順番（depends_on）
+- `depends_on`：先に起動するサービスを指定できる
+- ただし、順番に頼らないコードにするのがおすすめ
+  - DB につながらなければリトライする、タイムアウトを付けるなど
+
+## イメージの公開（レジストリ）
+- レジストリ：イメージの置き場所　代表は Docker Hub
+- 流れ：リポジトリを作る → タグを付ける → `docker login` → `docker push`
+- 1つのイメージに、タグはいくつでも付けられる
+  - 例：`nginx:1.27` と `nginx:1.27.0` が同じイメージを指す
+- おすすめ：フルバージョンのタグを1つだけ付け、あとから指す先を変えない
+
+## デプロイ
+- Docker はローカルの開発だけで使ってもよい
+- 本番に出す方法
+  - 自分のサーバーに Docker を入れて、イメージを pull して動かす
+  - クラウドのコンテナサービスを使う（こちらが一般的）
+
 ## Docker Desktop導入ログ（WSL）
 - docker公式からインストーラを取得
 - dockerをWindowsに対話的にインストール`Per-user installation ＋ WSL 2`を選択して現在の自分のユーザーだけに適用　管理者権限不要
@@ -366,6 +409,7 @@ services:
   - Docker Compose を利用してイメージを構築　`docker compose build`
   - `docker compose up`で起動
   
+
 
 ## 参考
 - [Docker Tutorial for Beginners](https://www.youtube.com/watch?v=b0HMimUb4f0)（YouTube）

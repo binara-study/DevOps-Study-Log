@@ -347,7 +347,7 @@ CMD ["uvicorn", "mysite.main:app", "--host", "0.0.0.0", "--port", "8000"]
   - バックエンドの Dockerfile の　requirements.txt をビルド用として切り離す
   - `requirements.txt`を`wheel`にして実行段階にコピーする用にする
   - `pyproject.toml`を作る
-  ```
+```
   [build-system]
 requires = ["setuptools"]
 build-backend = "setuptools.build_meta"

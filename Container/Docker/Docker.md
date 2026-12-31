@@ -117,6 +117,11 @@
       - イメージと名前付きボリュームは残る
       - `-v` を付けるとボリュームも消える（DBのデータが消えるので注意）
   - `compose`はアプリにつき一つ
+  - `.env`ファイルの読み込み
+    - `image`と同じネストに`env_file: .envのパス`を指定
+- **その他**
+  - コンテナからホストに接続する方法
+    - localhost: host.docker.internal
  
 ## Dockerfile
 ### 命令
@@ -146,6 +151,8 @@ services:
       target: <使う段の名前>
     ports:
       - "<ホスト>:<コンテナ>"
+    env_file:
+      - ./backend/.env
 ```
 
 ### 項目

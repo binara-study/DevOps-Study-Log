@@ -459,7 +459,12 @@ EOF
 sudo apt update
 ```
 ---
+- インストール
 `sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`
+---
+- インストール後起動確認
+- `sudo systemctl status docker`で動いているか確認
+- `sudo docker run -rm- hello-world`でコンテナを起動できるか確認
 ## 参考
 - [Docker Tutorial for Beginners](https://www.youtube.com/watch?v=b0HMimUb4f0)（YouTube）
 - [Learn Docker: A Free YouTube Roadmap (2026)](https://developereducators.com/roadmap/docker/)

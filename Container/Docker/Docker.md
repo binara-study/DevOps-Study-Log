@@ -421,8 +421,45 @@ services:
   - Docker Compose を利用してイメージを構築　`docker compose build`
   - `docker compose up`で起動
   
+## Docker engine導入(ubuntu)
+- 前提条件
+  - fire wall の設定
+    - ufw とコンテナは相性が悪く、Docker でポートを開放すると、そのポートに関しては ufw に通信が届く前に Docker が NAT から横取りしてしまい、ufw の設定が無視されてしまう
+    - コンテナを起動したときに Docker が NATテーブル のルールを書き換える
+    - NAT は内部ネットワークのホストと外部のネットワークとの通信の際に ip アドレスの宛先を外部用や内部用に書き換える　Linux の通信は NAT ⇆ ufw ⇆ ホスト
+  - Docker と互換性のある fire wall は　iptables-nft と iptables-legacy のみで、nft で書いたルールはサポートされない
+  - OS要件　`Ubuntu Stonking 26.10 ` `Ubuntu Resolute 26.04 (LTS)` `Ubuntu Noble 24.04 (LTS)` `Ubuntu Jammy 22.04 (LTS)` のいずれかの64ビット版
+  - 古いバージョンのアンインストール
+---
+- Docker Engine のインストール
+  - VPS はデスクトップ画面が無いので、Docker Desktopではできない
+  - apt リポジトリからインストール
+    - Docker Engine は最初から apt のリポジトリに入っていない
+    - Dockeraptリポジトリを設定後　インストールが必要
+    - 以下　公式手順
+    - 出典：[Install Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)）
+```bash
+# Add Docker's official GPG key:
+sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
 
+# Add the repository to Apt sources:
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
 
+sudo apt update
+```
+---
+`sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`
 ## 参考
 - [Docker Tutorial for Beginners](https://www.youtube.com/watch?v=b0HMimUb4f0)（YouTube）
 - [Learn Docker: A Free YouTube Roadmap (2026)](https://developereducators.com/roadmap/docker/)
